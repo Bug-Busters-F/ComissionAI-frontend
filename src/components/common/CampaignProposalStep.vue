@@ -35,8 +35,6 @@
         </div>
       </div>
 
-      <label for="campaign-budget" class="campaign-label mt-8">Orçamento mensal de comissões (R$)</label>
-      <input id="campaign-budget" :value="demo.budget" type="number" min="0" step="100" class="campaign-control" @input="$emit('update-demo', 'budget', $event.target.value)" />
       <div v-if="interpretation.isProcessing" class="mt-6 rounded-2xl border border-brand/30 bg-sage-light px-4 py-3 text-sm leading-6 text-brand-dark" role="status" aria-live="polite">
         <p class="font-bold">Interpretando regra…</p>
         <p class="mt-1 text-sage-subtle">O texto será analisado para extração da regra. Nenhuma campanha será salva nesta etapa.</p>

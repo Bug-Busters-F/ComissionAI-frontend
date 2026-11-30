@@ -29,7 +29,7 @@ describe('publicação pelo administrador sem troca de perfil',()=>{
   expect(manager.forwardToManager).not.toHaveBeenCalled()
  })
  it('administrador tem todas as ações do fluxo, mantendo as restrições dos analistas',()=>{
-  for(const action of ['createCampaign','saveCampaign','approveCode','activateCampaign','manageData','runCampaignApuration'])expect(canAccess('ADMINISTRADOR',action,['ACESSO_COMPLETO'])).toBe(true)
+  for(const action of ['createCampaign','saveCampaign','activateCampaign','manageData','runCampaignApuration'])expect(canAccess('ADMINISTRADOR',action,['ACESSO_COMPLETO'])).toBe(true)
   for(const step of STEP_RESPONSIBILITIES)expect(canEditStep('ADMINISTRADOR',step.key)).toBe(true)
   expect(canAccess('ANALISTA_CODIGO','saveCampaign')).toBe(false)
   expect(canAccess('ANALISTA_CODIGO','activateCampaign')).toBe(false)

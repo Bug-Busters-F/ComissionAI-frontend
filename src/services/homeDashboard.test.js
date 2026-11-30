@@ -34,7 +34,7 @@ describe('Home: contrato e navegação', () => {
     await expect(homeDashboardService.campaigns()).rejects.toThrow()
   })
   it.each([
-    ['ADMINISTRADOR', 6], ['ANALISTA_NEGOCIOS', 1], ['ANALISTA_CODIGO', 1], ['GERENTE_VENDAS', 4], ['AUDITOR', 0]
+    ['ADMINISTRADOR', 4], ['ANALISTA_NEGOCIOS', 0], ['ANALISTA_CODIGO', 1], ['GERENTE_VENDAS', 4], ['AUDITOR', 0]
   ])('mostra somente ações permitidas para %s', (role, count) => {
     const actions = dashboardActions(indicatorsFixture().aguardandoAcao, action => canAccess(role, action))
     expect(actions).toHaveLength(count)
@@ -45,8 +45,7 @@ describe('Home: contrato e navegação', () => {
     expect(dashboardActions(indicatorsFixture().aguardandoAcao, action => canAccess('ADMINISTRADOR', action, []))).toEqual([])
   })
   it('converte ações em rotas locais sem executar operações nem confiar em URLs recebidas', () => {
-    const [budget, code, approval, lot, closing] = dashboardActions(indicatorsFixture().aguardandoAcao, () => true)
-    expect(budget.to).toEqual({ name: 'campanha-editar', params: { id: 8 }, query: { etapa: 'dados' } })
+    const [code, approval, lot, closing] = dashboardActions(indicatorsFixture().aguardandoAcao, () => true)
     expect(code.to.query.etapa).toBe('propostas')
     expect(approval.to.query.etapa).toBe('conferencia')
     expect(lot.to.name).toBe('campanha-detalhes')

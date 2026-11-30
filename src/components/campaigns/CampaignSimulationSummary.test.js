@@ -33,8 +33,8 @@ const settle = async () => { await Promise.resolve(); await Promise.resolve(); a
 describe('accepted simulation in campaign details', () => {
   it('shows saved projections, reference competence, budget and scenarios', async () => {
     const html = await renderToString(createSSRApp(CampaignSimulationSummary, { simulation: fixture() }))
-    for (const value of ['11/2025', '336', '44.937,23', '28.463,58', '43.487,66', '16.473,65', '45.000,00', '62,77', '53.924,55', 'Dentro do orçamento', 'Acima do orçamento']) expect(html).toContain(value)
-    expect(html).toContain('Os resultados reais podem variar')
+    for (const value of ['11/2025', '336', '44.937,23', '28.463,58', '43.487,66', '16.473,65', '53.924,55']) expect(html).toContain(value)
+    expect(html).toContain('Os resultados reais podem variar'); expect(html).not.toContain('Orçamento')
   })
   it('does not replace missing amounts with zero', async () => {
     const html = await renderToString(createSSRApp(CampaignSimulationSummary, { simulation: { cenario100: {} } }))

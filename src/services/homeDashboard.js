@@ -5,7 +5,7 @@ import { USER_ROLES } from './accountModel'
 const groups = {
   competencias: ['total', 'abertas', 'processando', 'fechadas'],
   campanhas: ['total', 'rascunhos', 'ativas', 'aguardandoGerente'],
-  pendencias: ['total', 'orcamentoNaoConfirmado', 'revisaoCodigo', 'lotesComImpedimento'],
+  pendencias: ['total', 'lotesComImpedimento'],
   alertas: ['lotesComLinhasImpeditivas', 'execucoesFalhas', 'fechamentosFalhos', 'fechamentosEmProcessamento']
 }
 
@@ -44,7 +44,6 @@ export const homeDashboardService = {
 // href/metodo da API descrevem operações. A Home oferece apenas navegação conhecida.
 export function dashboardActions(items, can) {
   const definitions = {
-    ORCAMENTO_PENDENTE: { permission: 'createCampaign', title: 'Orçamento a confirmar', step: 'dados' },
     REVISAO_CODIGO_PENDENTE: { permission: 'approveCode', title: 'Revisar código', step: 'propostas' },
     APROVACAO_GERENCIAL_PENDENTE: { permission: 'activateCampaign', title: 'Conferir campanha', step: 'conferencia' },
     LOTE_COM_IMPEDIMENTO: { permission: 'manageData', title: 'Revisar dados da campanha' },

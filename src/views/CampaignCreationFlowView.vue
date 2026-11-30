@@ -40,7 +40,6 @@
     <p v-if="persistence.progressError" role="status" class="rounded-2xl bg-warning-bg p-4 text-sm text-warning-text">{{ userFacingText(persistence.progressError) }} <button type="button" class="font-bold underline" @click="lifecycle.recordProgress(activeStepIndex + 1)">Tentar novamente</button></p>
     <p v-if="lifecycle.readOnly.value" class="rounded-xl bg-warning-bg p-4 text-sm text-warning-text">{{ userFacingText(persistence.motivoBloqueioEdicao || (persistence.remoteChanged ? 'A proposta está desatualizada. Consulte a versão atual antes de continuar.' : 'Campanha disponível somente para consulta.')) }}</p>
     <CampaignVersionComparison v-if="activeStep === 'conferencia' && persistence.editingPublished" :published="persistence.published" :campaign="campaign" :proposed-number="persistence.versaoProposta" :source-number="persistence.versaoOrigem" :base-competence="persistence.published?.competencia" :proposed-competence="simulation.selectedCompetencia" />
-    <CampaignPythonBudget panel="budget" v-if="activeStep === 'simulacao' && provider.mode === 'api'" :campaign="campaign" :persistence="persistence" :simulation="simulation" :editable="access.editStep('simulacao') && !lifecycle.readOnly.value" :approved="lifecycle.isCodeApproved.value" :busy="persistenceBusy" :unsaved="isDirty" @confirm-budget="confirmBudget" @apply-calibration="applyCalibration" />
     <main data-campaign-main tabindex="-1" class="outline-none">
       <CampaignProposalReviewSummary v-if="lifecycle.readOnly.value || !access.editStep(activeStep)" :campaign="campaign" :validation="validation" :review-mode="true" :impact="lifecycle.currentSimulation.value && simulation.accepted ? simulation.result : null" />
       <fieldset v-else :disabled="persistenceBusy || Boolean(route.params.id && !persistence.id)" class="min-w-0 border-0 p-0">
@@ -70,13 +69,11 @@
         @interpret="interpretDescription"
         @cancel-interpretation="cancelInterpretation"
       >
-        <template #footer>
-      <CampaignCodeApprovalStatus v-if="activeStep === 'propostas' && provider.mode === 'api' && access.role.value === 'ANALISTA_NEGOCIOS'" :approved="lifecycle.isCodeApproved.value" :error="lifecycle.program.error" :needs-preparation="needsProgramPreparation" :can-prepare="!lifecycle.readOnly.value" :busy="persistenceBusy || integrationState.busy || Boolean(integrationState.review)" @prepare="prepareProgram" @refresh="lifecycle.loadProgram" />
-        </template>
+
       </CampaignProposalCollectionStep>
       <CampaignPersistedSimulationStep
         v-else-if="activeStep === 'simulacao' && provider.mode === 'api'"
-        :form="campaign" :budget="persistence.orcamento" :simulation="simulation"
+        :form="campaign" :simulation="simulation"
         @refresh-competences="lifecycle.loadCompetences"
         @select-competence="lifecycle.selectCompetence"
         @run-simulation="runSimulation"
@@ -86,7 +83,6 @@
         @back-to-rules="navigateTo('propostas')"
       >
         <template #after-results>
-          <CampaignPythonBudget panel="results" :campaign="campaign" :persistence="persistence" :simulation="simulation" :editable="access.editStep('simulacao') && !lifecycle.readOnly.value" :approved="lifecycle.isCodeApproved.value" :busy="persistenceBusy" :unsaved="isDirty" @confirm-budget="confirmBudget" @apply-calibration="applyCalibration" />
         </template>
       </CampaignPersistedSimulationStep>
       <CampaignProposalHandoffStep v-else-if="activeStep === 'simulacao'" :campaign="campaign" :validation="validation" :snapshot="canonicalSnapshot" :can-run-simulation="false" />
@@ -97,44 +93,12 @@
         :validation="validation"
       />
       </fieldset>
-      <CampaignProgramReview class="mt-5" v-if="activeStep === 'propostas' && provider.mode === 'api' && persistence.id && access.role.value !== 'ANALISTA_NEGOCIOS'" :model="lifecycle.program" :can-prepare="access.editStep('propostas') && !lifecycle.readOnly.value" :editable="canApproveCode && !lifecycle.readOnly.value" :busy="persistenceBusy" :unsaved="isDirty" :needs-preparation="needsProgramPreparation" :preparation-reason="programPreparationReason" @prepare="prepareProgram" @refresh="refreshProgramReview" @changed="lifecycle.program.changed = $event" @decide="decideProgram" />
-      <CampaignCodeApprovalStatus v-if="lifecycle.readOnly.value && activeStep === 'propostas' && provider.mode === 'api' && access.role.value === 'ANALISTA_NEGOCIOS'" :approved="lifecycle.isCodeApproved.value" :error="lifecycle.program.error" :needs-preparation="needsProgramPreparation" :can-prepare="!lifecycle.readOnly.value" :busy="persistenceBusy || integrationState.busy || Boolean(integrationState.review)" @prepare="prepareProgram" @refresh="lifecycle.loadProgram" />
+      <CampaignProgramReview class="mt-5" v-if="activeStep === 'propostas' && provider.mode === 'api' && persistence.id && access.role.value === 'ANALISTA_CODIGO'" :model="lifecycle.program" :can-prepare="access.editStep('propostas') && !lifecycle.readOnly.value" :editable="canApproveCode && !lifecycle.readOnly.value" :busy="persistenceBusy" :unsaved="isDirty" :needs-preparation="needsProgramPreparation" :preparation-reason="programPreparationReason" @prepare="prepareProgram" @refresh="refreshProgramReview" @changed="lifecycle.program.changed = $event" @decide="decideProgram" />
       <section v-if="activeStep === 'conferencia' && simulation.accepted" class="mt-5 rounded-2xl border border-sage-border bg-white p-5 text-sm space-y-4">
         <div>
           <h2 class="text-lg font-extrabold text-brand-dark">Simulação aceita</h2>
           <p class="mt-1 text-xs text-sage-muted">Protocolo: {{ simulation.result?.protocolo }} · Competência: {{ simulation.result?.competencia }}</p>
           <p class="mt-1 text-xs text-sage-muted">Responsável: {{ simulation.acceptance?.aceitoPor }} · Aceite: {{ simulation.acceptance?.aceitoEm }}</p>
-        </div>
-
-        <!-- Enquadramento Orçamentário da Proposta (BACK-8) -->
-        <div v-if="simulation.result?.cenario100" class="rounded-xl border p-4 space-y-2" :class="simulation.result.cenario100.dentroDoOrcamento === false ? 'border-danger/40 bg-danger-bg/20' : 'border-success/30 bg-success-bg/20'">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-sage-muted">Enquadramento Orçamentário (100% da Meta)</span>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" :class="simulation.result.cenario100.dentroDoOrcamento === false ? 'bg-danger text-white' : 'bg-success text-white'">
-              {{ simulation.result.cenario100.dentroDoOrcamento === false ? 'ACIMA DO TETO' : 'DENTRO DO ORÇAMENTO' }}
-            </span>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
-            <div>
-              <p class="text-sage-muted">Teto Orçamentário:</p>
-              <p class="font-extrabold text-brand-dark">{{ formatCurrency(simulation.result.cenario100.orcamentoTeto || persistence.orcamento) }}</p>
-            </div>
-            <div>
-              <p class="text-sage-muted">Custo Projetado (100%):</p>
-              <p class="font-extrabold text-brand-dark">{{ formatCurrency(simulation.result.cenario100.custoTotalProjetado || simulation.result.cenario100.comissaoProjetada) }}</p>
-            </div>
-            <div>
-              <p class="text-sage-muted">Saldo Restante:</p>
-              <p class="font-bold text-brand-dark">{{ formatCurrency(simulation.result.cenario100.saldoOrcamento) }}</p>
-            </div>
-            <div>
-              <p class="text-sage-muted">Excedente:</p>
-              <p class="font-bold text-danger-dark">{{ formatCurrency(simulation.result.cenario100.excedenteOrcamento) }}</p>
-            </div>
-          </div>
-          <p v-if="simulation.result.cenario100.dentroDoOrcamento === false" class="text-xs font-semibold text-danger-dark pt-1">
-            Bloqueio de ativação: o custo projetado excede o orçamento estabelecido em {{ formatCurrency(simulation.result.cenario100.excedenteOrcamento) }}.
-          </p>
         </div>
 
         <p class="mt-2">{{ userFacingText(persistence.readiness?.mensagem) }}</p>
@@ -161,7 +125,7 @@
           <button type="button" class="focus-ring whitespace-nowrap rounded-full bg-brand px-5 py-3 text-sm font-bold text-brand-dark transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60" :disabled="!canAdvanceToSimulation" :aria-describedby="!canAdvanceToSimulation ? 'advance-blocked-reason' : undefined" @click="navigateTo('simulacao')">{{ canAdvanceLocally && validation.blockers.length ? 'Verificar correções →' : 'Ir para simulação →' }}</button>
         </template>
         <template v-else-if="activeStep === 'simulacao'">
-          <button v-if="provider.mode === 'api' && !simulation.accepted" type="button" class="focus-ring rounded-full bg-brand px-5 py-3 text-sm font-bold text-brand-dark transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50" :disabled="persistenceBusy || integrationState.busy || !lifecycle.currentSimulation.value || !lifecycle.isBudgetWithinLimit.value" :aria-describedby="!lifecycle.isBudgetWithinLimit.value ? 'simulation-budget-blocked' : undefined" @click="requestAccept">Aceitar simulação e continuar →</button>
+          <button v-if="provider.mode === 'api' && !simulation.accepted" type="button" class="focus-ring rounded-full bg-brand px-5 py-3 text-sm font-bold text-brand-dark transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50" :disabled="persistenceBusy || integrationState.busy || !lifecycle.currentSimulation.value" @click="requestAccept">Aceitar simulação e continuar →</button>
           <button v-else type="button" class="focus-ring rounded-full bg-brand px-5 py-3 text-sm font-bold text-brand-dark transition hover:bg-brand-hover disabled:opacity-50" :disabled="provider.mode === 'api' && !lifecycle.canReview.value" @click="navigateTo('conferencia')">Conferir regras →</button>
         </template>
         <template v-else>
@@ -169,7 +133,7 @@
             v-if="provider.mode === 'api' && !persistence.encaminhadaGerente && access.role.value === 'ANALISTA_NEGOCIOS'"
             type="button"
             class="focus-ring rounded-full border border-sage-border-dark bg-white px-5 py-3 text-sm font-bold text-brand-dark transition hover:bg-sage-light disabled:opacity-50"
-            :disabled="!lifecycle.isBudgetWithinLimit.value || persistence.working"
+            :disabled="persistence.working"
             @click="handleForwardToManager"
           >
             Encaminhar ao Gerente →
@@ -194,25 +158,16 @@
           </button>
         </template>
       </div>
-      <div v-if="activeStep === 'conferencia'" class="order-3 w-full space-y-1 text-sm font-semibold">
-        <p v-if="!lifecycle.isCodeApproved.value" class="text-warning-text">
-          Aprovação do código pendente ou invalidada por alterações. A publicação exige aprovação pelo Analista de Código.
-        </p>
-        <p v-if="!lifecycle.isBudgetWithinLimit.value" class="text-danger-dark">
-          Ativação bloqueada: o custo projetado excede o teto orçamentário da campanha.
-        </p>
-      </div>
-      <p v-else-if="activeStep === 'propostas' && !canAdvanceToSimulation" id="advance-blocked-reason" class="order-3 w-full text-sm font-semibold text-danger-dark">
-        {{ validation.blockers.length ? 'Corrija ' + validation.blockers.length + (validation.blockers.length === 1 ? ' pendência impeditiva' : ' pendências impeditivas') + ' para continuar.' : integrationState.busy || integrationState.review ? 'Conclua ou cancele a solicitação/revisão pendente para continuar.' : provider.mode === 'api' && !lifecycle.isCodeApproved.value ? isAdministrator ? 'Valide as regras e aprove o código acima para continuar.' : 'Aguarde a aprovação do código pelo analista de código para continuar.' : 'Adicione ao menos uma regra para continuar.' }}
+      <p v-if="activeStep === 'propostas' && !canAdvanceToSimulation" id="advance-blocked-reason" class="order-3 w-full text-sm font-semibold text-danger-dark">
+        {{ validation.blockers.length ? 'Corrija ' + validation.blockers.length + (validation.blockers.length === 1 ? ' pendência impeditiva' : ' pendências impeditivas') + ' para continuar.' : integrationState.busy || integrationState.review ? 'Conclua ou cancele a solicitação/revisão pendente para continuar.' : 'Adicione ao menos uma regra para continuar.' }}
       </p>
     </footer>
 
-    <p v-if="activeStep === 'simulacao' && simulation.result && !lifecycle.isBudgetWithinLimit.value" id="simulation-budget-blocked" role="alert" class="rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm font-bold text-danger-dark">Aceite bloqueado: o custo do cenário de referência (100%) ultrapassa o orçamento. Aplique uma alternativa ou ajuste o orçamento e execute uma nova simulação.</p>
     <CampaignLifecycleDialog :open="persistence.defaultsOpen" title="Salvar com a vigência padrão?" confirm-label="Salvar rascunho" :busy="persistence.saving" @cancel="persistence.defaultsOpen = false" @confirm="saveDraft(true)">
       <p>O texto não forneceu uma vigência comum completa. Se o início estiver ausente, será usada a data de hoje. Se o fim estiver ausente, usará o início mais 30 dias.</p>
       <p class="mt-3 font-bold">O período confirmado será exibido após salvar. As explicações e validações dependentes serão verificadas antes da simulação.</p>
     </CampaignLifecycleDialog>
-    <CampaignLifecycleDialog :open="simulation.acceptOpen" title="Aceitar a simulação" confirm-label="Registrar aceite e continuar" :disabled="!lifecycle.isBudgetWithinLimit.value" :busy="persistence.working"  @cancel="simulation.acceptOpen = false" @confirm="acceptSimulation">
+    <CampaignLifecycleDialog :open="simulation.acceptOpen" title="Aceitar a simulação" confirm-label="Registrar aceite e continuar" :busy="persistence.working"  @cancel="simulation.acceptOpen = false" @confirm="acceptSimulation">
       <p>O aceite será registrado para esta campanha e para o protocolo {{ simulation.result?.protocolo }}.</p>
       <label for="simulation-accepted-by" class="mt-4 block font-bold">Responsável pelo aceite</label>
       <input id="simulation-accepted-by" :value="account.user?.name + ' · ' + account.user?.email" readonly class="focus-ring mt-2 w-full rounded-xl border border-sage-border p-3" autocomplete="name" :disabled="persistence.working" />
@@ -267,7 +222,7 @@
               <input type="radio" v-model="returnDestinationStep" :value="3" class="text-brand focus:ring-brand" />
               <span>Etapa 3</span>
             </div>
-            <span class="mt-1 text-xs text-sage-muted">Simulação e Orçamento</span>
+            <span class="mt-1 text-xs text-sage-muted">Simulação</span>
           </label>
         </div>
 
@@ -338,9 +293,7 @@ import CampaignReinterpretConfirmDialog from '@/components/campaigns/CampaignRei
 import CampaignProposalRemoveDialog from '@/components/campaigns/CampaignProposalRemoveDialog.vue'
 import CampaignProposalReviewSummary from '@/components/campaigns/CampaignProposalReviewSummary.vue'
 import { ruleArtifactsCurrent } from '@/services/campaignRuleArtifacts'
-import CampaignCodeApprovalStatus from '@/components/campaigns/CampaignCodeApprovalStatus.vue'
 import CampaignProgramReview from '@/components/campaigns/CampaignProgramReview.vue'
-import CampaignPythonBudget from '@/components/campaigns/CampaignPythonBudget.vue'
 import { CAMPAIGN_PROPOSAL_SCENARIOS as demoExamples } from '@/services/campaignProposalFixtures'
 import { useCampaignProposalFlow } from '@/services/useCampaignProposalFlow'
 import { useNotificationStore } from '@/stores/notificationStore'
@@ -357,12 +310,12 @@ const {
   updateProposal, setAllSales, requestRemoveProposal, confirmRemoveProposal, cancelRemoveProposal,
   interpretDescription: interpretCampaign, cancelInterpretation, applyReinterpretation, loadExample,
   campaignReinterpretationOpen, confirmCampaignReinterpretation: reinterpretCampaign, cancelCampaignReinterpretation
-} = useCampaignProposalFlow({ canEditStep: access.editStep, canWrite: () => access.can('editCampaign'), canSave: () => access.can('saveCampaign'), canStartProposal: () => access.can('createCampaign'), canReviewProgram: () => access.can('approveCode'), canSimulate: () => access.editStep('simulacao') })
+} = useCampaignProposalFlow({ canEditStep: access.editStep, canWrite: () => access.can('editCampaign'), canSave: () => access.can('saveCampaign'), canStartProposal: () => access.can('createCampaign'), canReviewProgram: () => access.role.value === 'ANALISTA_CODIGO', canSimulate: () => access.editStep('simulacao') })
 const feedback = createCampaignActionFeedback(useNotificationStore())
-const canAdvanceToSimulation = computed(() => canAdvanceLocally.value && (provider.mode !== 'api' || lifecycle.isCodeApproved.value))
-const navigableReachedStep = computed(() => provider.mode === 'api' && !lifecycle.isCodeApproved.value ? Math.min(reachedStep.value, 2) : lifecycle.canReview.value ? Math.max(reachedStep.value, 4) : reachedStep.value)
+const canAdvanceToSimulation = computed(() => canAdvanceLocally.value)
+const navigableReachedStep = computed(() => lifecycle.canReview.value ? Math.max(reachedStep.value, 4) : reachedStep.value)
 const isAdministrator = computed(() => access.role.value === 'ADMINISTRADOR')
-const canApproveCode = computed(() => access.can('approveCode'))
+const canApproveCode = computed(() => access.role.value === 'ANALISTA_CODIGO')
 const canReturnProposal = computed(() => access.can('returnProposal'))
 const canActivateCampaign = computed(() => access.can('activateCampaign'))
 const returnModalOpen = ref(false)
@@ -438,16 +391,8 @@ async function decideProgram(action, payload) {
   const key = { save: 'saveProgram', approve: 'approveCode', reject: 'rejectCode' }[action]
   if (await feedback(key, () => lifecycle.reviewProgram(action, payload), { error: () => lifecycle.program.error })) {
     reachedStep.value = persistence.etapaMaisAvancada
-    if (action === 'reject') await navigateTo('dados')
   }
 }
-async function confirmBudget(value) {
-  await feedback('budget', () => lifecycle.confirmBudget(value), { error: () => simulation.error })
-}
-async function applyCalibration(scenario) {
-  if (await feedback('calibration', () => lifecycle.applyCalibration(scenario), { error: () => simulation.error })) { reachedStep.value = 2; await navigateTo('propostas') }
-}
-
 async function handleForwardToManager() {
   await feedback('forwardToManager', () => lifecycle.forwardToManager(), {
     error: () => persistence.error,
@@ -483,7 +428,6 @@ async function saveDraft(confirmDefaults = false) {
   }
 }
 async function requestAccept() {
-  if (!lifecycle.isBudgetWithinLimit.value) { simulation.error = 'Aceite bloqueado: o cenário de referência (100%) ultrapassa o orçamento.'; return false }
   if (!access.editStep(activeStep.value)) return false
   if (simulation.accepted && lifecycle.canReview.value) await navigateTo('conferencia')
   else simulation.acceptOpen = true

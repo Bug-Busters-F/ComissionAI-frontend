@@ -108,7 +108,7 @@ describe('draft, persisted simulation, formal acceptance and activation lifecycl
   })
   it('uses the saved campaign id and real protocol and never saves between acceptance and activation', async () => {
     const s = setup(); await ready(s)
-    expect(s.api.simulatePython).toHaveBeenCalledWith(42, expect.objectContaining({ competencia: '2026-09', versaoPrograma: 1, calibrar: true }))
+    expect(s.api.simulatePython).toHaveBeenCalledWith(42, expect.objectContaining({ competencia: '2026-09' }))
     expect(s.api.accept).toHaveBeenCalledWith('sim-id', { campanhaId: 42, motivo: null })
     expect(s.flow.simulation.result.protocolo).toBe('protocol'); expect(s.flow.canReview.value).toBe(true)
     expect(await s.flow.activate()).toBe(true); expect(s.api.activate).toHaveBeenCalledWith(42, null, null)
@@ -312,57 +312,9 @@ describe('profile-aware lifecycle callbacks', () => {
 })
 
 describe('governance, budget limits and code approval ([FRONT-9])', () => {
-  it('blocks activation when code approval is missing or invalidated', async () => {
-    const s = setup()
-    await ready(s)
-    expect(s.flow.canActivate.value).toBe(true)
 
-    s.flow.program.current = programFixture(42, { statusAprovacao: 'PENDENTE_REVISAO', validoParaExecucao: false })
-    expect(s.flow.isCodeApproved.value).toBe(false)
-    expect(s.flow.canActivate.value).toBe(false)
 
-    s.flow.program.current = programFixture(42, { statusAprovacao: 'APROVADO', validoParaExecucao: false })
-    expect(s.flow.isCodeApproved.value).toBe(false)
-    expect(s.flow.canActivate.value).toBe(false)
 
-    s.flow.program.current = programFixture(42, { statusAprovacao: 'APROVADO', validoParaExecucao: true })
-    expect(s.flow.isCodeApproved.value).toBe(true)
-    expect(s.flow.canActivate.value).toBe(true)
-    s.scope.stop()
-  })
-
-  it('blocks activation and forwarding when scenario 100% exceeds budget', async () => {
-    const s = setup({
-      forwardToManager: vi.fn(async () => ({ id: 42, encaminhadaGerente: true }))
-    })
-    await ready(s)
-
-    s.flow.simulation.result.cenario100 = {
-      dentroDoOrcamento: false,
-      statusEnquadramento: 'ACIMA_DO_TETO',
-      excedenteOrcamento: '15000.00'
-    }
-
-    expect(s.flow.isBudgetWithinLimit.value).toBe(false)
-    expect(s.flow.canActivate.value).toBe(false)
-
-    expect(await s.flow.forwardToManager()).toBe(false)
-    expect(s.flow.state.error).toContain('Não é permitido encaminhar ao gerente')
-    expect(s.flow.state.error).toContain('15000.00')
-    expect(s.api.forwardToManager).not.toHaveBeenCalled()
-
-    // Now enquadrado
-    s.flow.simulation.result.cenario100 = {
-      dentroDoOrcamento: true,
-      statusEnquadramento: 'ENQUADRADO',
-      excedenteOrcamento: '0.00'
-    }
-    expect(s.flow.isBudgetWithinLimit.value).toBe(true)
-    expect(await s.flow.forwardToManager()).toBe(true)
-    expect(s.flow.state.encaminhadaGerente).toBe(true)
-    expect(s.api.forwardToManager).toHaveBeenCalledWith(42, expect.any(Object))
-    s.scope.stop()
-  })
 
   it('approves and rejects code via lifecycle api calls', async () => {
     const s = setup({

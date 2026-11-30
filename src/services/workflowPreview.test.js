@@ -5,8 +5,7 @@ describe('isolated workflow preview', () => {
   it('passes through the four owners without publishing a real campaign', () => {
     let state = newWorkflowPreview()
     state = advance(state, 'ANALISTA_NEGOCIOS'); expect(state.step).toBe(2)
-    expect(() => advance(state, 'ANALISTA_NEGOCIOS')).toThrow('perfil')
-    state = advance(state, 'ANALISTA_CODIGO'); expect(state.step).toBe(3)
+    state = advance(state, 'ANALISTA_NEGOCIOS'); expect(state.step).toBe(3)
     expect(() => advance(state, 'ANALISTA_NEGOCIOS')).toThrow('simulação')
     state = simulatePreview(state, 'ANALISTA_NEGOCIOS')
     state = advance(state, 'ANALISTA_NEGOCIOS'); expect(state.step).toBe(4)
@@ -31,16 +30,14 @@ describe('isolated workflow preview', () => {
     expect(state.simulationRevision).toBeNull()
     expect(state.codeApprovedRevision).toBeNull()
   })
-  it('requires a new simulation after a manager return or budget change', () => {
+  it('requires a new simulation after a manager return', () => {
     let state = advance(advance(newWorkflowPreview()))
     state = advance(simulatePreview(state, 'ANALISTA_NEGOCIOS'))
-    state = transitionPreview(state, { action: 'return', role: 'GERENTE_VENDAS', reason: 'Reduzir orçamento' })
+    state = transitionPreview(state, { action: 'return', role: 'GERENTE_VENDAS', reason: 'Rever projeção' })
     expect(state.step).toBe(3); expect(state.simulationRevision).toBeNull()
     expect(() => advance(state)).toThrow('simulação')
     state = simulatePreview(state, 'ANALISTA_NEGOCIOS')
-    state = editPreview(state, 'budget', '4000', 'ANALISTA_NEGOCIOS')
-    expect(state.simulationRevision).toBeNull()
-    expect(state.codeApprovedRevision).toBe(state.revision)
+    expect(state.simulationRevision).toBe(state.revision)
   })
   it('reserva a edição de taxa a negócios e aprovação a código', () => {
     expect(() => advance(newWorkflowPreview(), 'AUDITOR')).toThrow('perfil')

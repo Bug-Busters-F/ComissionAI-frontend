@@ -15,8 +15,8 @@
       </div>
       <p v-if="flow.period.value" class="-mt-2 text-xs text-sage-muted sm:col-span-2">Versão vigente {{ campaign.versaoVigente }} · {{ date(flow.period.value.dataInicio) }} → {{ date(flow.period.value.dataFim) }}</p>
     </div>
-    <p v-if="state.checking" role="status" class="text-sm text-sage-muted">Conferindo bases, revisão do código e fechamento…</p>
-    <p v-if="state.ready && !state.working" class="text-sm text-success-dark">Bases conferidas e código aprovado para esta competência.</p>
+    <p v-if="state.checking" role="status" class="text-sm text-sage-muted">Conferindo bases e fechamento…</p>
+    <p v-if="state.ready && !state.working" class="text-sm text-success-dark">Bases conferidas para esta competência.</p>
     <div v-if="state.checkError" class="rounded-xl bg-warning-bg p-4 text-sm text-warning-text" role="alert"><p>{{ state.checkError }}</p><ul v-if="state.coverageIssues?.length" class="mt-3 space-y-2"><li v-for="issue in state.coverageIssues" :key="issue.area"><strong>{{ issue.area }}:</strong> {{ issue.message }}<ul v-if="issue.references?.length" class="mt-1 list-inside list-disc"><li v-for="reference in issue.references" :key="reference">{{ reference }}</li></ul></li></ul><button v-if="state.checkError.includes('bases')" type="button" :disabled="state.working" class="mt-2 inline-block rounded font-bold underline" @click="openBases">Selecionar ou corrigir bases</button></div>
     <p v-if="!access.can('runCampaignApuration')" class="text-sm text-sage-muted">Seu perfil permite consultar os resultados. A execução é realizada pelo gerente ou administrador.</p>
     <div v-if="state.error" role="alert" class="rounded-xl bg-danger-bg p-4 text-sm text-danger-dark"><p>{{ state.error }}</p><button v-if="!state.uncertain" type="button" class="mt-2 rounded font-bold underline" :disabled="state.working" @click="refresh">Consultar novamente</button></div>

@@ -135,7 +135,7 @@ export function useCampaignProposalFlow({ canEditStep = () => true, canWrite = (
   function requiredStep(target) {
     if (provider.mode === 'api' && !lifecycle.readOnly.value) {
       if (target === 'conferencia' && !lifecycle.canReview.value) target = 'simulacao'
-      if (['simulacao', 'conferencia'].includes(target) && (!persistence.id || lifecycle.dirty.value || !lifecycle.isCodeApproved.value)) return 'propostas'
+      if (['simulacao', 'conferencia'].includes(target) && (!persistence.id || lifecycle.dirty.value)) return 'propostas'
     }
     return getRequiredProposalStep(target, validation.value, campaign, {
       descriptionNeedsConfirmation: descriptionNeedsConfirmation.value,
@@ -202,8 +202,6 @@ export function useCampaignProposalFlow({ canEditStep = () => true, canWrite = (
         message.value = 'Informe uma vigência comum no texto da campanha e reinterprete.'
       } else if (provider.mode === 'api' && campaign.propostas.some((p) => !ruleArtifactsCurrent(p, campaign))) {
         message.value = 'Valide as regras alteradas antes de continuar. Seus dados foram preservados.'
-      } else if (provider.mode === 'api' && !lifecycle.isCodeApproved.value) {
-        message.value = 'Salve a proposta e conclua a revisão técnica do programa antes de simular.'
       } else {
         const blockingCount = validation.value.blockers.length
         message.value = 'Corrija ' + blockingCount + (blockingCount === 1 ? ' pendência impeditiva' : ' pendências impeditivas') + ' antes de continuar.'

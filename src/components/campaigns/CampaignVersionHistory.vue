@@ -1,7 +1,7 @@
 <template>
   <section class="rounded-2xl border border-sage-border bg-white p-5 sm:p-7">
     <h2 class="text-xl font-extrabold">Histórico de versões</h2>
-    <p class="mt-2 text-sm text-sage-muted">Versões publicadas disponíveis somente para leitura, com suas explicações e código preservados.</p>
+    <p class="mt-2 text-sm text-sage-muted">Versões publicadas disponíveis somente para leitura, com seus dados e explicações preservados.</p>
     <p v-if="loading" role="status" class="mt-4 text-sm">Carregando histórico…</p>
     <p v-if="error" role="alert" class="mt-4 text-sm text-danger-dark">{{ userFacingText(error) }} <button class="focus-ring rounded font-bold underline" @click="load">Tentar novamente</button></p>
     <p v-if="!loading && !error && !versions.length" class="mt-4 text-sm text-sage-muted">Esta campanha ainda não possui versões publicadas.</p>

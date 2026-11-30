@@ -959,7 +959,6 @@ export function useCampaignFlow() {
 
 function createDemoState() {
   return {
-    budget: '',
     bonus: 100,
     simulationVariant: 'base',
     simulationHasRun: false
