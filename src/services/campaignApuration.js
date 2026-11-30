@@ -109,12 +109,11 @@ export function createCampaignApuration({ campaign, api, canView, canExecute, us
     state.checking = true
     const month = state.month, expectedVersion = version.value
     try {
-      const [current, program, coverage, closing, published] = await Promise.all([
-        api.campaign(campaign().id), api.program(campaign().id, expectedVersion), api.coverage(campaign().id), api.closing(month), api.version(campaign().id, expectedVersion)
+      const [current, coverage, closing, published] = await Promise.all([
+        api.campaign(campaign().id), api.coverage(campaign().id), api.closing(month), api.version(campaign().id, expectedVersion)
       ])
       if (disposed || request !== checkRequest || state.month !== month) return false
       if (current.versaoVigente !== expectedVersion || published.dataInicio !== campaign().dataInicio || published.dataFim !== campaign().dataFim || published.numero !== expectedVersion || String(published.campanhaId) !== String(campaign().id)) throw new Error('A campanha foi alterada. Recarregue os detalhes antes de apurar.')
-      if (String(program.campanhaId) !== String(campaign().id) || program.versaoCampanhaNumero !== expectedVersion || program.statusAprovacao !== 'APROVADO' || program.validoParaExecucao !== true) throw new Error('O código da versão vigente precisa estar revisado e aprovado antes da apuração.')
       if (closing.competencia !== month || typeof closing.bloqueada !== 'boolean') throw new Error('Não foi possível confirmar a situação de fechamento desta competência.')
       if (closing.bloqueada || closing.status === 'CONCLUIDO') throw new Error('Esta competência já foi fechada. Uma nova apuração está bloqueada.')
       if (String(coverage.campanhaId) !== String(campaign().id) || coverage.versaoVigenteNumero !== expectedVersion) throw new Error('Não foi possível confirmar as bases da versão vigente.')

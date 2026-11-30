@@ -1,4 +1,3 @@
-import { simulationBudgetStatus } from './campaignSimulationBudget'
 import { computed, reactive, watch } from 'vue'
 import { ruleArtifactsCurrent } from './campaignRuleArtifacts'
 import { isCoverageImpediment, parseCoverageDetails } from './coverageService'
@@ -20,7 +19,7 @@ function message(error) {
 }
 
 export function createCampaignProposalLifecycle({ campaign, enabled = true, api = createCampaignLifecycleApi(), processing = () => false, onLoaded = () => {}, currentStep = () => 1, canWrite = () => true, canSave = () => true, canStartProposal = () => true, canRecordProgress = () => true, canReviewProgram = () => false, canSimulate = () => false }) {
-  const state = reactive({ id: null, estado: 'DRAFT', loading: false, saving: false, working: false, error: '', notice: '', baseline: null, defaultsOpen: false, activationOpen: false, uncertainCreate: false, readiness: null, savedAt: null, remoteChanged: false, serverSnapshot: null, ultimaEtapa: 1, etapaMaisAvancada: 1, versaoProposta: null, progressError: '', versaoVigente: null, versaoOrigem: null, revisaoControle: null, motivoBloqueioEdicao: '', published: null, editingPublished: false, codeApproval: null, orcamento: null, orcamentoConfirmado: false, encaminhadaGerente: false })
+  const state = reactive({ id: null, estado: 'DRAFT', loading: false, saving: false, working: false, error: '', notice: '', baseline: null, defaultsOpen: false, activationOpen: false, uncertainCreate: false, readiness: null, savedAt: null, remoteChanged: false, serverSnapshot: null, ultimaEtapa: 1, etapaMaisAvancada: 1, versaoProposta: null, progressError: '', versaoVigente: null, versaoOrigem: null, revisaoControle: null, motivoBloqueioEdicao: '', published: null, editingPublished: false, codeApproval: null, encaminhadaGerente: false })
   const simulation = reactive({ pythonExecution: true, competences: [], selectedCompetencia: '', referenceValidation: null, isLoadingCompetences: false, isValidatingReference: false, isRunning: false, error: '', result: null, page: 1, pageSize: 10, totalItems: 0, totalPages: 1, executionId: '', status: '', progress: 0, stageMessage: '', accepted: false, acceptance: null, invalidationReasons: [], acceptOpen: false, aceitoPor: '', motivo: '', loadingSales: false, pageError: '' })
   const program = reactive({ current: null, history: [], loading: false, error: '', changed: false })
   let simulationRequest = null
@@ -54,15 +53,14 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     return readiness.statusAceite === 'ACEITA' && !hasSimulationBlockers(readiness)
   }
 
-  const canReview = computed(() => !busy.value && !processing() && !state.remoteChanged && currentSimulation.value && simulation.accepted && isBudgetWithinLimit.value && isSimulationAccepted(state.readiness, simulation.result?.id))
+  const canReview = computed(() => !busy.value && !processing() && !state.remoteChanged && currentSimulation.value && simulation.accepted && isSimulationAccepted(state.readiness, simulation.result?.id))
 
   const isCodeApproved = computed(() => enabled ? Boolean(program.current?.statusAprovacao === 'APROVADO' && program.current?.validoParaExecucao === true && !program.changed && !dirty.value) : true)
 
-  simulation.executionAllowed = computed(() => isCodeApproved.value && state.orcamentoConfirmado && canSimulate() && !dirty.value && !readOnly.value)
+  simulation.executionAllowed = computed(() => canSimulate() && !dirty.value && !readOnly.value)
 
-  const isBudgetWithinLimit = computed(() => !simulationBudgetStatus(simulation.result, state.orcamento).exceeded)
 
-  const canActivate = computed(() => canReview.value && !readOnly.value && Boolean(state.id) && isCodeApproved.value && isBudgetWithinLimit.value)
+  const canActivate = computed(() => canReview.value && !readOnly.value && Boolean(state.id))
   watch(fingerprint, (value) => {
     if (simulationFingerprint && simulationFingerprint !== value) {
       simulation.accepted = false; state.readiness = null
@@ -84,8 +82,6 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     state.revisaoControle = raw.revisaoControle ?? null
     state.motivoBloqueioEdicao = raw.motivoBloqueioEdicao || ''
     state.editingPublished = Boolean(raw.versaoVigente && raw.versaoProposta)
-    state.orcamento = raw.orcamento ?? null
-    state.orcamentoConfirmado = Boolean(raw.orcamentoConfirmado)
     state.encaminhadaGerente = Boolean(raw.encaminhadaGerente)
     if (!previous && state.editingPublished && campaign.propostas.length && state.etapaMaisAvancada < 2) {
       state.ultimaEtapa = 2; state.etapaMaisAvancada = 2
@@ -148,8 +144,8 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
         if (disposed || request !== requestSequence) return false
       }
       applySaved(raw)
-      if (raw.id && api.program) await loadProgram()
-      if (raw.id && api.getCodeApproval) {
+      if (canReviewProgram() && raw.id && api.program) await loadProgram()
+      if (canReviewProgram() && raw.id && api.getCodeApproval) {
         try {
           state.codeApproval = await api.getCodeApproval(id)
         } catch {
@@ -202,7 +198,7 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
         state.notice = 'A versão enviada foi salva. Há alterações posteriores ainda não salvas.'
       } else { applySaved(raw, previous); state.notice = `${state.editingPublished ? 'Proposta de alteração salva' : 'Rascunho salvo'} com ${raw.regras.length} regra(s).` }
       simulation.accepted = false; state.readiness = null; program.current = null; program.changed = false; simulationRequest = null
-      if (api.program) await loadProgram()
+      if (canReviewProgram() && api.program) await loadProgram()
       await recordProgress(currentStep())
       return true
     } catch (error) {
@@ -252,19 +248,17 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     finally { if (request === referenceSequence) simulation.isValidatingReference = false }
   }
   async function runSimulation() {
-    if (!enabled || !canSimulate() || !isCodeApproved.value || !state.orcamentoConfirmado || busy.value || processing() || !rulesReady.value || dirty.value || readOnly.value || !state.id || !simulation.selectedCompetencia) { simulation.error = 'Salve a proposta, confirme o orçamento e aguarde a aprovação do programa antes de simular.'; return false }
+    if (!enabled || !canSimulate() || busy.value || processing() || !rulesReady.value || dirty.value || readOnly.value || !state.id || !simulation.selectedCompetencia) { simulation.error = 'Salve as regras e selecione uma competência válida antes de simular.'; return false }
     const competence = simulation.selectedCompetencia
     if (!await selectCompetence(competence)) return false
     const before = fingerprint.value, id = state.id, request = ++requestSequence
     simulation.isRunning = true; simulation.error = ''; simulation.accepted = false; simulation.result = null; simulation.status = 'PROCESSANDO'; simulation.progress = 0; state.readiness = null
     simulation.stageMessage = 'Calculando os cenários. Aguarde a conclusão.'
     try {
-      const approved = assertProgram(await api.program(id))
-      if (!approved.validoParaExecucao || approved.checksumSha256 !== program.current?.checksumSha256 || approved.versaoPrograma !== program.current?.versaoPrograma) throw new Error('O programa foi alterado ou deixou de estar aprovado. Atualize a revisão técnica.')
-      const signature = JSON.stringify([id, competence, approved.checksumSha256, state.revisaoControle, state.orcamento])
+      const signature = JSON.stringify([id, competence, state.revisaoControle, before])
       if (simulationRequest?.signature !== signature) simulationRequest = { signature, id: crypto.randomUUID() }
-      const raw = await api.simulatePython(id, { competencia: competence, versaoPrograma: approved.versaoPrograma, limite: simulation.pageSize, pagina: 0, calibrar: true, solicitacaoId: simulationRequest.id })
-      if (raw.executadoViaPython !== true || raw.checksumPython !== approved.checksumSha256 || raw.versaoProgramaPython !== approved.versaoPrograma) throw new Error('A execução não confirmou a versão aprovada do programa. Nenhum resultado foi aceito.')
+      const raw = await api.simulatePython(id, { competencia: competence, limite: simulation.pageSize, pagina: 0, solicitacaoId: simulationRequest.id })
+      if (raw.executadoViaPython !== true || !/^[a-f0-9]{64}$/i.test(raw.checksumPython || '') || !Number.isInteger(raw.versaoProgramaPython)) throw new Error('Não foi possível confirmar o cálculo da campanha. Nenhum resultado foi aceito.')
       if (!await verifySavedVersion()) return false
       if (disposed || request !== requestSequence || before !== fingerprint.value || competence !== simulation.selectedCompetencia) { simulation.status = 'INVALIDADA'; simulation.stageMessage = 'A campanha mudou durante a execução. Salve e simule novamente.'; return false }
       assertSimulation(raw, id, competence)
@@ -290,7 +284,6 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     } catch (error) { if (request === pageSequence) simulation.pageError = message(error); return false } finally { if (request === pageSequence) simulation.loadingSales = false }
   }
   async function accept() {
-    if (!isBudgetWithinLimit.value) { simulation.error = 'Aceite bloqueado: o custo do cenário de referência (100%) ultrapassa o orçamento. Ajuste a proposta ou o orçamento e simule novamente.'; return false }
     if (busy.value || processing() || !currentSimulation.value || readOnly.value) return false
     const before = fingerprint.value, id = simulation.result.id, competence = simulation.selectedCompetencia
     state.working = true; simulation.error = ''
@@ -349,7 +342,7 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     return raw
   }
   async function loadProgram() {
-    if (program.changed || !state.id || !api.program) return false
+    if (!canReviewProgram() || program.changed || !state.id || !api.program) return false
     const id = state.id, before = fingerprint.value
     program.loading = true; program.error = ''
     try {
@@ -385,7 +378,7 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
       const raw = assertProgram(await (action === 'save' ? api.saveProgram(state.id, payload) : action === 'approve' ? api.approveProgram(state.id, { checksumEsperado: current.checksumSha256, justificativa: payload.justificativa }) : api.rejectProgram(state.id, { justificativa: payload.justificativa })))
       const expected = { save: 'PENDENTE_REVISAO', approve: 'APROVADO', reject: 'REJEITADO' }[action]
       if (raw.statusAprovacao !== expected || (action === 'approve' && (!raw.validoParaExecucao || raw.checksumSha256 !== current.checksumSha256)) || (action === 'save' && raw.codigoFonte !== payload.codigoFonte)) throw new Error('A operação não foi confirmada. Consulte a revisão antes de tentar novamente.')
-      mutationConfirmed = true; program.current = raw; program.changed = false; invalidateExecution()
+      mutationConfirmed = true; program.current = raw; program.changed = false; if (action === 'save') invalidateExecution()
       const saved = await api.load(state.id)
       applySaved(saved, campaign)
       state.ultimaEtapa = saved.ultimaEtapa || state.ultimaEtapa; state.etapaMaisAvancada = saved.etapaMaisAvancada || state.etapaMaisAvancada
@@ -398,41 +391,6 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
     }
     finally { state.working = false }
   }
-  async function confirmBudget(value, justificativa = '') {
-    if (!canSimulate() || busy.value || readOnly.value || dirty.value || !state.id) return false
-    const amount = String(value).trim().replace(',', '.')
-    if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) { simulation.error = 'Informe um orçamento positivo, com até duas casas decimais.'; return false }
-    let mutationConfirmed = false
-    state.working = true; simulation.error = ''
-    try {
-      if (!await verifySavedVersion()) return false
-      const raw = await api.updateBudget(state.id, { orcamento: amount, justificativa: justificativa.trim() || null, versaoEsperada: state.versaoProposta || state.versaoVigente })
-      if (String(raw?.campanhaId) !== String(state.id) || raw.orcamentoConfirmado !== true || Number(raw.orcamento) !== Number(amount)) throw new Error('A confirmação do orçamento não foi recebida.')
-      mutationConfirmed = true; invalidateExecution()
-      applySaved(await api.load(state.id), campaign)
-      await loadProgram()
-      return true
-    } catch (error) { if (mutationConfirmed) state.remoteChanged = true; simulation.error = mutationConfirmed ? 'O orçamento foi confirmado, mas o estado atualizado não pôde ser consultado. Recarregue a proposta antes de continuar.' : message(error); return false }
-    finally { state.working = false }
-  }
-  async function applyCalibration(scenario) {
-    if (!canSimulate() || busy.value || readOnly.value || !currentSimulation.value || !simulation.result?.analise || !isCodeApproved.value) return false
-    const result = simulation.result, analysis = result.analise
-    let mutationConfirmed = false
-    if (!analysis.calibracoes?.some(item => item.cenario === scenario && item.status === 'ENQUADRADA')) return false
-    state.working = true; simulation.error = ''
-    try {
-      if (!await verifySavedVersion()) return false
-      const raw = assertProgram(await api.applyCalibration(result.id, { cenario: scenario, revisaoEsperada: state.revisaoControle, assinaturaProgramaEsperada: analysis.assinaturaPrograma }))
-      if (raw.statusAprovacao !== 'PENDENTE_REVISAO' || raw.validoParaExecucao) throw new Error('A aplicação não confirmou a necessidade de nova revisão.')
-      mutationConfirmed = true; program.current = raw; program.changed = false; invalidateExecution()
-      applySaved(await api.load(state.id))
-      await refreshProgramHistory()
-      return true
-    } catch (error) { if (mutationConfirmed) state.remoteChanged = true; simulation.error = mutationConfirmed ? 'A alternativa foi aplicada, mas o estado atualizado não pôde ser consultado. Recarregue a proposta antes de continuar.' : message(error); return false }
-    finally { state.working = false }
-  }
-
   async function loadCodeApproval() {
     if (!state.id || !api.getCodeApproval) return null
     try {
@@ -498,7 +456,8 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
       if (raw && raw.id) {
         applySaved(raw, campaign)
       }
-      if (api.program) await loadProgram()
+      if (canReviewProgram() && api.program) await loadProgram()
+      simulation.accepted = false; state.readiness = null; simulation.result = null; simulationFingerprint = ''
       state.ultimaEtapa = raw?.ultimaEtapa || destinoNum
       state.notice = `Proposta devolvida com sucesso para a Etapa ${destinoNum}.`
       return true
@@ -513,11 +472,6 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
 
   async function forwardToManager() {
     if (!state.id || !api.forwardToManager) return false
-    if (!isBudgetWithinLimit.value) {
-      const excedente = simulation.result?.cenario100?.enquadramento?.excedenteOrcamento || simulation.result?.cenario100?.excedenteOrcamento || '0.00'
-      state.error = `Não é permitido encaminhar ao gerente: o cenário de 100% da meta excede o orçamento estabelecido (excedente: R$ ${excedente}).`
-      return false
-    }
     state.working = true; state.error = ''
     try {
       const raw = await api.forwardToManager(state.id, { versaoEsperada: state.versaoProposta || state.versaoVigente })
@@ -535,8 +489,8 @@ export function createCampaignProposalLifecycle({ campaign, enabled = true, api 
   }
 
   return {
-    state, simulation, program, loadProgram, reviewProgram, confirmBudget, applyCalibration, cancelProposal, dirty, busy, readOnly, currentSimulation,
-    canReview, canActivate, isCodeApproved, isBudgetWithinLimit,
+    state, simulation, program, loadProgram, reviewProgram, cancelProposal, dirty, busy, readOnly, currentSimulation,
+    canReview, canActivate, isCodeApproved,
     loadCodeApproval, approveCode, rejectCode, forwardToManager, returnProposal,
     load, save, recordProgress, loadCompetences, selectCompetence, runSimulation,
     changePage, accept, activate,

@@ -16,7 +16,6 @@ export function createCampaignLifecycleApi(http = api) {
     async approveProgram(id, payload) { return (await http.post(`/campanhas/${id}/programa-python/aprovar`, payload, config)).data },
     async rejectProgram(id, payload) { return (await http.post(`/campanhas/${id}/programa-python/rejeitar`, payload, config)).data },
     async simulatePython(id, payload) { return (await http.post(`/campanhas/${id}/simulacao-python`, payload, { timeout: 300000 })).data },
-    async applyCalibration(id, payload) { return (await http.post(`/simulacoes/${id}/calibracoes/aplicar`, payload, config)).data },
     async simulation(id) { return (await http.get(`/simulacoes/${id}`, config)).data },
     async sales(id, page, size) { return (await http.get(`/simulacoes/${id}/vendas`, { ...config, params: { page: page - 1, size, sort: 'id,asc' } })).data },
     async accept(id, payload) { return (await http.post(`/simulacoes/${id}/aceite`, payload, config)).data },
@@ -30,7 +29,6 @@ export function createCampaignLifecycleApi(http = api) {
     async getCodeApproval(id) { return (await http.get(`/campanhas/${id}/aprovacao-codigo`, config)).data },
     async forwardToManager(id, payload = {}) { return (await http.post(`/campanhas/${id}/encaminhar-gerente`, payload, config)).data },
     async compareVersions(id, versaoBase, versaoComparada) { return (await http.get(`/campanhas/${id}/versoes/comparacao`, { ...config, params: { versaoBase, versaoComparada } })).data },
-    async updateBudget(id, payload) { return (await http.patch(`/campanhas/${id}/orcamento`, payload, config)).data },
     async returnProposal(id, payload) { return (await http.post(`/campanhas/${id}/devolver`, payload, config)).data }
   }
 }

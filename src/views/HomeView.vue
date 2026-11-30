@@ -29,7 +29,6 @@
       </template>
     </section>
 
-    <HomeAnomaliesCard v-if="access.can('viewAnomalies')" :campaigns="campaigns" :campaigns-loading="campaignsLoading" />
 
     <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <article class="min-w-0 rounded-2xl bg-white p-6 sm:p-7" :aria-busy="campaignsLoading">
@@ -90,7 +89,6 @@ import { computed, onUnmounted, watch } from 'vue'
 import { ArrowRight } from 'lucide-vue-next'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
-import HomeAnomaliesCard from '@/components/anomalies/HomeAnomaliesCard.vue'
 import { useAccountStore } from '@/stores/accountStore'
 import { useAccessPolicy } from '@/services/useAccessPolicy'
 import { createHomeDashboardState } from '@/services/homeDashboardState'
@@ -111,7 +109,7 @@ const metrics = computed(() => {
     { label: 'Competências cadastradas', value: c.total, detail: `${number(c.abertas)} abertas · ${number(c.processando)} em processamento · ${number(c.fechadas)} fechadas` },
     { label: 'Campanhas', value: p.total, detail: `${number(p.rascunhos)} rascunhos · ${number(p.ativas)} ativas` },
     { label: 'Aguardando gerente', value: p.aguardandoGerente, detail: 'Campanhas encaminhadas para conferência' },
-    { label: 'Pendências', value: d.total, detail: `${number(d.orcamentoNaoConfirmado)} de orçamento · ${number(d.revisaoCodigo)} de código · ${number(d.lotesComImpedimento)} lotes com impedimentos` }
+    { label: 'Pendências', value: d.total, detail: `${number(d.lotesComImpedimento)} lotes com impedimentos` }
   ]
 })
 const actions = computed(() => dashboardActions(indicators.value?.aguardandoAcao || [], access.can))

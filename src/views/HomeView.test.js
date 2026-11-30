@@ -31,9 +31,9 @@ describe('Home real: apresentação', () => {
     const html = await render()
     expect(html).toContain('6</p>')
     expect(html).toContain('12</p>')
-    expect(html).toContain('9</p>')
+    expect(html).toContain('3</p>')
     expect(html).toContain('Campanha real')
-    expect(html).toContain('Orçamento a confirmar')
+    expect(html).not.toContain('Orçamento a confirmar')
     expect(html).toContain('2 execução(ões) de cálculo com falha.')
     expect(html).not.toContain('Dezembro tem pendências')
     expect(html).not.toContain('/api/v1/')
@@ -82,14 +82,5 @@ describe('Home real: apresentação', () => {
     expect(html).toContain('Sem alertas operacionais')
     expect(html).toContain('1 fechamento(s) em processamento.')
     expect(html).not.toContain('Pontos de atenção')
-  })
-})
-
-describe('Home real: alertas estatísticos (FRONT-6)', () => {
-  it('exibe o card de alertas estatísticos para perfis com consulta de anomalias, sem consultar a API no SSR', async () => {
-    const html = await render()
-    expect(html).toContain('Alertas Estatísticos e Anomalias de Vendas')
-    expect(html).toContain('Conferir anomalias nas campanhas')
-    expect(html).not.toContain('/api/v1/')
   })
 })

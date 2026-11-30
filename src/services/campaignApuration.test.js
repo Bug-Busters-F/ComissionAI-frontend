@@ -66,7 +66,6 @@ describe('apuração da campanha usando os contratos disponíveis', () => {
     await flow.changeMonth('2025-09');expect(flow.canRun.value).toBe(false)
   })
   it.each([
-    ['código pendente',{program:vi.fn(async()=>({campanhaId:7,versaoCampanhaNumero:1,statusAprovacao:'PENDENTE_REVISAO',validoParaExecucao:false}))}],
     ['competência fechada',{closing:vi.fn(async()=>({competencia:'2025-07',status:'CONCLUIDO',bloqueada:true}))}],
     ['bases sem cobertura',{coverage:vi.fn(async()=>({campanhaId:7,versaoVigenteNumero:1,competencias:[{competencia:'2025-07',coberta:false}]}))}],
     ['versão concorrente',{campaign:vi.fn(async()=>({...campaign(),versaoVigente:2}))}],

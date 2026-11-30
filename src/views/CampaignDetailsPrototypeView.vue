@@ -37,7 +37,7 @@
       </div>
       <p v-if="campaign.motivoBloqueioEdicao" class="rounded-xl bg-warning-bg p-4 text-sm text-warning-text">{{ campaign.motivoBloqueioEdicao }}</p>
       <p v-if="campaign.versaoProposta && campaign.versaoVigente" class="rounded-xl bg-sage-light p-4 text-sm">Existe uma proposta de alteração separada (versão {{ campaign.versaoProposta }}). A versão vigente é {{ campaign.versaoVigente }}. Use o seletor abaixo para consultar as versões publicadas.</p>
-      <CampaignApprovalGovernanceCard v-if="!isDemo && campaign.id" :program="codeProgram" :loading="programLoading" :error="programError" :review-url="codeReviewUrl" @refresh="loadCodeProgram" />
+      <CampaignApprovalGovernanceCard v-if="!isDemo && campaign.id && access.role.value === 'ANALISTA_CODIGO'" :program="codeProgram" :loading="programLoading" :error="programError" :review-url="codeReviewUrl" @refresh="loadCodeProgram" />
       <CampaignVersionHistory v-if="!isDemo && campaign.versaoVigente != null" :campaign-id="campaign.id" :current-version="campaign.versaoVigente" />
       <div v-if="isDemo" class="rounded-[22px] border border-success/20 bg-success-bg p-5"><p class="font-bold text-success-dark">Campanha pronta para consulta</p><p class="mt-1 text-sm leading-6 text-success-dark/80">Confira os dados da regra vinculada.</p></div>
       <div v-else-if="campaign.versaoVigente == null" class="rounded-[22px] border border-success/20 bg-success-bg p-5"><p class="font-bold text-success-dark">Campanha salva como {{ formatCampaignState(campaign.estado).toLocaleLowerCase() }}</p><p class="mt-1 text-sm leading-6 text-success-dark/80">Texto original, vigência e todas as regras abaixo são os dados salvos.</p></div>
@@ -45,29 +45,10 @@
       <CampaignSummary v-if="isDemo" :title="'Revisão consolidada'" :subtitle="isDemo ? 'Regra vinculada à campanha.' : 'Dados salvos da regra vinculada à campanha.'" :badge="formatCampaignState(campaign.estado)" :summary-items="summaryItems" :original-text="campaign.textoOriginal" />
 
       <CampaignProposalReviewSummary v-if="!isDemo && campaign.versaoVigente == null && proposalCampaign" :campaign="proposalCampaign" :validation="proposalValidation" :review-mode="true" hide-impact />
-      
-      <!-- Seção de Bases e Cobertura da Campanha ([FRONT-4]) -->
-      <CampaignBasesSection
-        v-if="!isDemo && campaign?.id"
-        :campanha-id="campaign.id"
-        :competencia="apurationCompetence || campaign.dataInicio?.slice(0, 7) || ''"
-        @competence-selected="handleBasesCompetenceSelected"
-        id="campaign-bases"
-        @base-associated="refreshApuration"
-        @base-uploaded="refreshApuration"
-        @base-effective="handleBaseEffective"
-      />
 
-      <CampaignApurationSection v-if="!isDemo && campaign?.id && access.can('viewCampaignApuration')" :key="campaign.id" ref="apurationSection" :campaign="campaign" @competence-selected="handleApurationCompetenceSelected" />
+      <CampaignAcceptedSimulation v-if="!isDemo && campaign?.id" :key="`${campaign.id}-${campaign.simulacaoAceitaId || 'none'}`" :campaign="campaign" />
 
-      <!-- Seção de Alertas Estatísticos e Anomalias de Vendas ([FRONT-6]) -->
-      <CampaignAnomaliesSection
-        v-if="!isDemo && campaign?.id && access.can('viewAnomalies')"
-        ref="anomaliesSectionRef"
-        v-model:competence="anomalyCompetence"
-        :campaign="campaign"
-        :active-lots="anomalyLots"
-      />
+      <CampaignApurationSection v-if="!isDemo && campaign?.id && access.can('viewCampaignApuration')" :key="campaign.id" ref="apurationSection" :campaign="campaign" @competence-selected="handleApurationCompetenceSelected" @base-effective="handleBaseEffective" />
 
       <section class="rounded-[22px] bg-white p-6 sm:p-7 text-sm">
         <h2 class="text-xl font-extrabold">Registro da campanha</h2>
@@ -88,6 +69,7 @@ import { useAccessPolicy } from '@/services/useAccessPolicy'
 const access = useAccessPolicy()
 import { createCampaignLifecycleApi } from '@/services/campaignLifecycleApi'
 import CampaignVersionHistory from '@/components/campaigns/CampaignVersionHistory.vue'
+import CampaignAcceptedSimulation from '@/components/campaigns/CampaignAcceptedSimulation.vue'
 import CampaignApurationSection from '@/components/campaigns/CampaignApurationSection.vue'
 import CampaignApprovalGovernanceCard from '@/components/campaigns/CampaignApprovalGovernanceCard.vue'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -95,8 +77,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { Lock, Info } from 'lucide-vue-next'
 import CampaignDeleteDialog from '@/components/common/CampaignDeleteDialog.vue'
 import CampaignProposalReviewSummary from '@/components/campaigns/CampaignProposalReviewSummary.vue'
-import CampaignBasesSection from '@/components/campaigns/CampaignBasesSection.vue'
-import CampaignAnomaliesSection from '@/components/anomalies/CampaignAnomaliesSection.vue'
 import { persistedCampaignToProposal } from '@/services/campaignProposalPersistence'
 import { validateCampaignProposalSet } from '@/services/campaignProposalValidation'
 import CampaignSummary from '@/components/common/CampaignSummary.vue'
@@ -106,9 +86,6 @@ import { campaignService, normalizeCampaignError } from '@/services/campaignServ
 import { campaignStateTone, formatCampaignChannel, formatCampaignState, formatPeriodArrow } from '@/services/campaignMappers'
 import { useNotificationStore } from '@/stores/notificationStore'
 import { listClosings } from '@/services/closingService'
-import { campaignPreparationService } from '@/services/campaignPreparationService'
-import { fetchEffectivePreparationLots } from '@/services/statisticalAlertsApi'
-import { isCompetenceWithinVigencia } from '@/services/statisticalAlertsLogic'
 
 const route = useRoute()
 const router = useRouter()
@@ -125,50 +102,10 @@ const isClosingStatusRestricted = ref(false)
 const hasClosedCompetenceInVigencia = computed(() => closedCompetencesInVigencia.value.length > 0)
 const proposalCampaign = computed(() => campaign.value && !isDemo ? persistedCampaignToProposal(campaign.value) : null)
 const proposalValidation = computed(() => proposalCampaign.value ? validateCampaignProposalSet(proposalCampaign.value) : null)
-const apurationCompetence = ref('')
 const apurationSection = ref(null)
-function handleApurationCompetenceSelected(comp) {
-  apurationCompetence.value = comp
-  if (isCompetenceWithinVigencia(comp, campaign.value?.dataInicio, campaign.value?.dataFim)) anomalyCompetence.value = comp
-}
+function handleApurationCompetenceSelected() {}
 function refreshApuration() { apurationSection.value?.refresh() }
-const anomaliesSectionRef = ref(null)
-const anomalyCompetence = ref('')
-const anomalyLots = ref([])
-let anomalyLotsRequest = 0
-
-// FRONT-6: lotes de preparação EFETIVADO da competência alimentam o filtro e o reprocessamento de anomalias
-async function loadAnomalyLots() {
-  const token = ++anomalyLotsRequest
-  const { lots, error } = await fetchEffectivePreparationLots(campaignPreparationService, {
-    campanhaId: campaign.value?.id,
-    competencia: anomalyCompetence.value,
-    canViewLots: access.can('viewPreparationLots')
-  })
-  if (token !== anomalyLotsRequest) return
-  anomalyLots.value = lots
-  if (error) console.warn('Não foi possível carregar os lotes efetivados para os alertas estatísticos:', error)
-}
-
-// A seção de bases pré-seleciona a competência mais recente do sistema; só sincroniza quando ela pertence à vigência
-function handleBasesCompetenceSelected(comp) {
-  if (isCompetenceWithinVigencia(comp, campaign.value?.dataInicio, campaign.value?.dataFim)) {
-    anomalyCompetence.value = comp
-    apurationCompetence.value = comp
-    apurationSection.value?.selectCompetence(comp)
-  }
-}
-
-watch(anomalyCompetence, () => {
-  if (!isDemo && campaign.value?.id) void loadAnomalyLots()
-})
-
-async function handleBaseEffective() {
-  refreshApuration()
-  await loadAnomalyLots()
-  // A análise estatística passou a rodar no back depois do commit: acompanha até os alertas aparecerem.
-  anomaliesSectionRef.value?.reloadAfterEffective()
-}
+function handleBaseEffective() { refreshApuration() }
 function dateTime(value) {
   if (!value) return 'Não informado'
   const date = new Date(value)
@@ -232,10 +169,9 @@ async function loadCampaign() {
     campaign.value = current
     if (!campaign.value) loadError.value = 'A campanha não foi encontrada ou já foi removida.'
     else if (!isDemo) {
-      // Competência inicial dos alertas: início da vigência, até a seção de bases sincronizar a sua seleção
-      if (!anomalyCompetence.value && campaign.value.dataInicio) anomalyCompetence.value = String(campaign.value.dataInicio).slice(0, 7)
+      // Competência inicial dos alertas: início da vigência, sincronizada com a apuração
       void checkVigenciaClosings(campaign.value)
-      await loadCodeProgram()
+      if (access.role.value === 'ANALISTA_CODIGO') await loadCodeProgram()
     }
   } catch (error) {
     loadError.value = normalizeCampaignError(error).message

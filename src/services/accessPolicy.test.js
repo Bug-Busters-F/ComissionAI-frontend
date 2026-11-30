@@ -36,7 +36,7 @@ describe('preview role permissions', () => {
   })
   it('enforces segregation of duties (SoD) for stage 4 governance', () => {
     expect(canAccess('ANALISTA_CODIGO', 'approveCode')).toBe(true)
-    expect(canAccess('ADMINISTRADOR', 'approveCode')).toBe(true)
+    expect(canAccess('ADMINISTRADOR', 'approveCode')).toBe(false)
     expect(canAccess('ANALISTA_NEGOCIOS', 'approveCode')).toBe(false)
     expect(canAccess('GERENTE_VENDAS', 'approveCode')).toBe(false)
     expect(canAccess('AUDITOR', 'approveCode')).toBe(false)
@@ -53,22 +53,7 @@ describe('preview role permissions', () => {
     expect(canAccess('ANALISTA_NEGOCIOS', 'activateCampaign')).toBe(false)
     expect(canAccess('AUDITOR', 'activateCampaign')).toBe(false)
   })
-  it('garante permissões de anomalias (FRONT-6): auditor apenas consulta, reprocessamento restrito', () => {
-    // Todos os perfis válidos podem consultar anomalias
-    for (const role of ['ADMINISTRADOR', 'ANALISTA_NEGOCIOS', 'ANALISTA_CODIGO', 'GERENTE_VENDAS', 'AUDITOR']) {
-      expect(canAccess(role, 'viewAnomalies')).toBe(true)
-    }
 
-    // Apenas Administrador e Gerente podem reprocessar
-    expect(canAccess('ADMINISTRADOR', 'reprocessAnomalies')).toBe(true)
-    expect(canAccess('GERENTE_VENDAS', 'reprocessAnomalies')).toBe(true)
-
-    // Auditor e analistas NÃO podem reprocessar (SoD / Auditor apenas consulta)
-    expect(canAccess('AUDITOR', 'reprocessAnomalies')).toBe(false)
-    expect(canAccess('ANALISTA_NEGOCIOS', 'reprocessAnomalies')).toBe(false)
-    expect(canAccess('ANALISTA_CODIGO', 'reprocessAnomalies')).toBe(false)
-    expect(canAccess('UNKNOWN', 'reprocessAnomalies')).toBe(false)
-  })
 
   it('só consulta o histórico de fechamentos quando o perfil tem acesso (evita 403 conhecido na campanha)', () => {
     for (const role of ['ADMINISTRADOR', 'GERENTE_VENDAS', 'AUDITOR']) expect(canAccess(role, 'viewClosings')).toBe(true)

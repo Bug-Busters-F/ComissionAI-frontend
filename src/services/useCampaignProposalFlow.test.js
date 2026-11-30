@@ -46,6 +46,8 @@ function extractionResponse(flow) {
 }
 
 describe('campaign flow integration navigation', () => {
+
+
   it('resumes manager review from a confirmed acceptance even if only stage 3 was recorded', async () => {
     const c=campaignFixture();c.propostas=c.propostas.slice(0,1)
     const scenario={totalVendas:'1000',totalComissaoBase:'25',totalComissaoProposta:'35',deltaComissao:'10',deltaPercentual:'40',comissaoProjetada:'35',deltaProjetado:'10'}
@@ -96,12 +98,12 @@ describe('campaign flow integration navigation', () => {
     expect(flow.isDirty.value).toBe(false)
     scope.stop()
   })
-  it('blocks direct simulation navigation until the executable program is currently approved', async () => {
+  it('allows simulation navigation without mandatory technical approval', async () => {
     const c = campaignFixture(); c.propostas = c.propostas.slice(0, 1)
     const {flow, scope} = await setup({saved: {...savedResponse(c), etapaMaisAvancada: 3}, lifecycleApi: {program: vi.fn(async () => programFixture(42, {statusAprovacao:'PENDENTE_REVISAO',validoParaExecucao:false}))}})
-    expect(flow.activeStep.value).toBe('propostas')
-    expect(await flow.navigateTo('simulacao')).toBe(false)
-    expect(flow.activeStep.value).toBe('propostas')
+    expect(flow.activeStep.value).toBe('simulacao')
+    expect(await flow.navigateTo('simulacao')).toBe(true)
+    expect(flow.activeStep.value).toBe('simulacao')
     scope.stop()
   })
   it('preserves unsaved program editing when the URL requests another step', async () => {

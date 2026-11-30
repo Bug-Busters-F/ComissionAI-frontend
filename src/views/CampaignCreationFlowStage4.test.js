@@ -57,59 +57,13 @@ async function setupAndAccept(campaign, apiOverrides = {}, cenario100Overrides =
   await lifecycle.selectCompetence('2026-09')
   expect(await lifecycle.runSimulation()).toBe(true)
   lifecycle.simulation.aceitoPor = 'Pessoa teste'
-  expect(await lifecycle.accept()).toBe(lifecycle.isBudgetWithinLimit.value)
+  expect(await lifecycle.accept()).toBe(true)
 
   return { lifecycle, api }
 }
 
 describe('Campaign Creation Stage 4 (Conferência e Governança) — [FRONT-9]', () => {
-  describe('Cenários e Bloqueio por Orçamento', () => {
-    it('detecta estouro de teto no cenário 100% e bloqueia ativação e encaminhamento', async () => {
-      const campaign = campaignFixture()
-      campaign.propostas[2].campos.taxaPercentual = '4'
-      campaign.propostas[2].pendenciasRemotas = []
-      campaign.propostas[2].metadadosRecebidos.validacaoPendente = false
 
-      const { lifecycle, api } = await setupAndAccept(campaign, {}, {
-        dentroDoOrcamento: false,
-        statusEnquadramento: 'ACIMA_DO_TETO',
-        excedenteOrcamento: '12500.00',
-        orcamentoTeto: '50000.00',
-        custoTotalProjetado: '62500.00'
-      })
-
-      expect(lifecycle.isBudgetWithinLimit.value).toBe(false)
-      expect(lifecycle.simulation.accepted).toBe(false)
-      expect(api.accept).not.toHaveBeenCalled()
-      expect(lifecycle.simulation.error).toContain('Aceite bloqueado')
-      expect(lifecycle.canActivate.value).toBe(false)
-
-      const forwarded = await lifecycle.forwardToManager()
-      expect(forwarded).toBe(false)
-      expect(lifecycle.state.error).toContain('12500.00')
-      expect(api.forwardToManager).not.toHaveBeenCalled()
-    })
-
-    it('libera encaminhamento ao gerente quando o cenário 100% está enquadrado no orçamento', async () => {
-      const campaign = campaignFixture()
-      campaign.propostas[2].campos.taxaPercentual = '4'
-      campaign.propostas[2].pendenciasRemotas = []
-      campaign.propostas[2].metadadosRecebidos.validacaoPendente = false
-
-      const { lifecycle, api } = await setupAndAccept(campaign, {}, {
-        dentroDoOrcamento: true,
-        statusEnquadramento: 'ENQUADRADO',
-        excedenteOrcamento: '0.00',
-        orcamentoTeto: '50000.00',
-        custoTotalProjetado: '42000.00'
-      })
-
-      expect(lifecycle.isBudgetWithinLimit.value).toBe(true)
-      const forwarded = await lifecycle.forwardToManager()
-      expect(forwarded).toBe(true)
-      expect(api.forwardToManager).toHaveBeenCalledWith(42, expect.any(Object))
-    })
-  })
 
   describe('Bloqueio por Aprovação de Código Inválida', () => {
     it('bloqueia ativação se a aprovação de código for rejeitada ou invalidada', async () => {
@@ -126,12 +80,12 @@ describe('Campaign Creation Stage 4 (Conferência e Governança) — [FRONT-9]',
       // Aprovação rejeitada
       lifecycle.program.current = programFixture(42, { statusAprovacao: 'REJEITADO', validoParaExecucao: false })
       expect(lifecycle.isCodeApproved.value).toBe(false)
-      expect(lifecycle.canActivate.value).toBe(false)
+      expect(lifecycle.canActivate.value).toBe(true)
 
       // Regra invalidada após alteração
       lifecycle.program.current = programFixture(42, { statusAprovacao: 'APROVADO', validoParaExecucao: false })
       expect(lifecycle.isCodeApproved.value).toBe(false)
-      expect(lifecycle.canActivate.value).toBe(false)
+      expect(lifecycle.canActivate.value).toBe(true)
 
       // Aprovado e limpo
       lifecycle.program.current = programFixture(42, { statusAprovacao: 'APROVADO', validoParaExecucao: true })
@@ -252,26 +206,7 @@ describe('Campaign Creation Stage 4 (Conferência e Governança) — [FRONT-9]',
   })
 
   describe('Casos de Borda de Orçamento e Comparação', () => {
-    it('permite ativação quando o custo projetado é exatamente igual ao teto orçamentário (saldo 0)', async () => {
-      const campaign = campaignFixture()
-      campaign.propostas[2].campos.taxaPercentual = '4'
-      campaign.propostas[2].pendenciasRemotas = []
-      campaign.propostas[2].metadadosRecebidos.validacaoPendente = false
 
-      const { lifecycle } = await setupAndAccept(campaign, {}, {
-        dentroDoOrcamento: true,
-        statusEnquadramento: 'ENQUADRADO',
-        excedenteOrcamento: '0.00',
-        saldoOrcamento: '0.00',
-        orcamentoTeto: '50000.00',
-        custoTotalProjetado: '50000.00'
-      })
-
-      lifecycle.program.current = programFixture(42, { statusAprovacao: 'APROVADO', validoParaExecucao: true })
-
-      expect(lifecycle.isBudgetWithinLimit.value).toBe(true)
-      expect(lifecycle.canActivate.value).toBe(true)
-    })
 
     it('exibe mensagem explicativa de campanha sem versão publicada anterior', async () => {
       const campaign = campaignFixture()

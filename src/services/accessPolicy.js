@@ -1,6 +1,6 @@
 export const STEP_RESPONSIBILITIES = Object.freeze([
   { key: 'dados', number: 1, label: 'Proposta', role: 'ANALISTA_NEGOCIOS', owner: 'Analista de negócios' },
-  { key: 'propostas', number: 2, label: 'Interpretação', role: 'ANALISTA_NEGOCIOS', owner: 'Analista de negócios (regras) e analista de código (Python)' },
+  { key: 'propostas', number: 2, label: 'Interpretação', role: 'ANALISTA_NEGOCIOS', owner: 'Analista de negócios' },
   { key: 'simulacao', number: 3, label: 'Simulação', role: 'ANALISTA_NEGOCIOS', owner: 'Analista de negócios' },
   { key: 'conferencia', number: 4, label: 'Conferência', role: 'GERENTE_VENDAS', owner: 'Gerente' }
 ])
@@ -13,11 +13,12 @@ export function canParticipateStep(role, step) {
   return canEditStep(role, step) || (role === 'ANALISTA_CODIGO' && step === 'propostas')
 }
 export function canAccess(role, action, permissions = null) {
-  if (!validRoles.includes(role)) return false
+  if (!validRoles.includes(role) || ['viewAnomalies', 'reprocessAnomalies'].includes(action)) return false
+  if (action === 'approveCode') return role === 'ANALISTA_CODIGO'
   if (role === 'ADMINISTRADOR') return permissions === null || permissions.includes('ACESSO_COMPLETO')
   const matrix = {
     viewCampaigns: validRoles, viewWorkflow: validRoles,
-    viewAnomalies: validRoles,
+
     viewCampaignApuration: ['GERENTE_VENDAS', 'AUDITOR'],
     runCampaignApuration: ['GERENTE_VENDAS'],
     createCampaign: ['ANALISTA_NEGOCIOS'],
@@ -30,7 +31,6 @@ export function canAccess(role, action, permissions = null) {
     viewData: ['GERENTE_VENDAS', 'AUDITOR'],
     viewAudit: ['GERENTE_VENDAS', 'AUDITOR'],
     manageData: ['GERENTE_VENDAS'], calculate: ['GERENTE_VENDAS'],
-    reprocessAnomalies: ['GERENTE_VENDAS'],
     // Espelha SecurityConfig: /campanhas/*/preparacao-bases/** restrito a ADMIN, GERENTE e NEGOCIOS
     viewPreparationLots: ['ANALISTA_NEGOCIOS', 'GERENTE_VENDAS'],
     // GET /comissoes/fechamento responde 403 aos analistas; consultar só quando o perfil pode ver o resultado.
@@ -42,7 +42,6 @@ export function canAccess(role, action, permissions = null) {
     removeCampaign: 'EDITAR_CAMPANHAS',
     manageData: 'IMPORTAR_BASES',
     calculate: 'CALCULAR_COMPETENCIA',
-    reprocessAnomalies: 'IMPORTAR_BASES',
     viewAudit: role === 'GERENTE_VENDAS' ? 'CONSULTAR_LOGS_ANALISTAS' : 'CONSULTAR_LOGS_AUTORIZADOS'
   }[action]
   return matrix[action]?.includes(role) === true && (!permission || permissions === null || permissions.includes(permission))
